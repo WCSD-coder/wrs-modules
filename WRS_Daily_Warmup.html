@@ -527,6 +527,7 @@ const questionBank = [
 let availableQuestions = [];
 let usedThisSession = [];
 let currentQuestion = null;
+let currentCorrectPos = 0; // where the right answer landed after shuffling
 let currentFilter = "all";
 let answered = false;
 let score = { correct: 0, total: 0 };
@@ -594,6 +595,18 @@ function refillIfNeeded(pool) {
   return unused;
 }
 
+// Shuffle the answer choices so the right one isn't always in the same spot.
+// True/False questions keep their written order.
+function getOptionOrder(question) {
+  const order = question.o.map((_, i) => i);
+  if (question.o[0] === "True") return order;
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
 function loadNewQuestion() {
   const pool = getPool();
   if (pool.length === 0) return;
@@ -611,11 +624,13 @@ function loadNewQuestion() {
   questionText.textContent = currentQuestion.q;
 
   optionsContainer.innerHTML = "";
-  currentQuestion.o.forEach((optionText, idx) => {
+  currentCorrectPos = 0;
+  getOptionOrder(currentQuestion).forEach((idx, pos) => {
+    if (idx === currentQuestion.a) currentCorrectPos = pos;
     const btn = document.createElement('button');
     btn.className = "option-btn";
-    btn.textContent = optionText;
-    btn.addEventListener('click', () => selectAnswer(idx, btn));
+    btn.textContent = currentQuestion.o[idx];
+    btn.addEventListener('click', () => selectAnswer(pos, btn));
     optionsContainer.appendChild(btn);
   });
 }
@@ -624,7 +639,7 @@ function selectAnswer(selectedIdx, btnEl) {
   if (answered) return;
   answered = true;
 
-  const correctIdx = currentQuestion.a;
+  const correctIdx = currentCorrectPos;
   const allBtns = optionsContainer.querySelectorAll('.option-btn');
   allBtns.forEach(b => b.disabled = true);
 
